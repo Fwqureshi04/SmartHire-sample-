@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width: 850px;">
+    <h3>My Submitted Applications & AI Resume Feedback</h3>
+    {% if not my_apps %}
+        <p class="text-muted">You haven't applied to any jobs yet. Upload your resume to an open role below!</p>
+    {% else %}
+        {% for app in my_apps %}
+            <div style="background: #f8fafc; padding: 16px; border-radius: 8px; margin-bottom: 14px; border-left: 4px solid #16a34a;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <strong>{{ app.job_title }}</strong>
+                    <span>Match Score: <strong>{{ app.match_score }}/100</strong> | Status: <strong>{{ app.status|upper }}</strong></span>
+                </div>
+                <p style="margin: 8px 0 4px;"><strong>Strengths Detected:</strong> {{ app.strengths }}</p>
+                <p style="margin: 4px 0;"><strong>Missing Skills:</strong> {{ app.missing_skills }}</p>
+                <div style="background: #eff6ff; padding: 10px; border-radius: 6px; margin-top: 8px;">
+                    <strong>AI Resume Improvement Tips:</strong>
+                    <pre style="white-space: pre-wrap; margin: 4px 0 0; font-family: inherit;">{{ app.resume_tips }}</pre>
+                </div>
+            </div>
+        {% endfor %}
+    {% endif %}
+</div>
+
+<div class="card" style="max-width: 850px;">
+    <h3>Open Job Positions</h3>
+    {% if not open_jobs %}
+        <p class="text-muted">No open jobs available right now. Check back soon!</p>
+    {% else %}
+        {% for job in open_jobs %}
+            <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px; margin-bottom: 16px;">
+                <h4 style="margin: 0 0 6px;">{{ job.title }}</h4>
+                <small style="color: #64748b;">Required Skills: {{ job.required_skills }} | Min Experience: {{ job.min_experience }} yrs</small>
+                <p style="margin: 10px 0;">{{ job.description }}</p>
+                <form method="POST" action="/apply/{{ job.id }}" enctype="multipart/form-data" style="display: flex; gap: 10px; align-items: center;">
+                    <input type="file" name="resume" accept=".pdf,.docx" class="form-control" style="margin: 0;" required>
+                    <button type="submit" class="btn btn-primary" style="white-space: nowrap;">Upload & Apply</button>
+                </form>
+            </div>
+        {% endfor %}
+    {% endif %}
+</div>
+{% endblock %}

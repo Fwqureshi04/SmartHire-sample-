@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width: 850px;">
+    <h3>Post a New Job</h3>
+    <form method="POST" action="/post_job">
+        <input type="text" name="title" class="form-control" placeholder="Job Title (e.g., Python Backend Developer)" required>
+        <textarea name="description" class="form-control" rows="3" placeholder="Job Description & Responsibilities" required></textarea>
+        <input type="text" name="required_skills" class="form-control" placeholder="Required Skills (comma-separated, e.g., Python, Flask, SQL, Git)" required>
+        <input type="number" name="min_experience" class="form-control" placeholder="Minimum Experience (Years)" min="0" value="0" required>
+        <button type="submit" class="btn btn-primary">Publish Job</button>
+    </form>
+</div>
+
+<div class="card" style="max-width: 850px;">
+    <h3>Your Posted Jobs & Ranked Candidates</h3>
+    {% if not jobs %}
+        <p class="text-muted">No jobs posted yet. Use the form above to create your first job posting.</p>
+    {% endif %}
+
+    {% for job in jobs %}
+        <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h4 style="margin: 0;">{{ job.title }} <span style="font-size: 0.85rem; color: #2563eb;">({{ job.status|upper }})</span></h4>
+                    <small style="color: #64748b;">Skills: {{ job.required_skills }} | Min Exp: {{ job.min_experience }} yrs</small>
+                </div>
+                <form method="POST" action="/delete_job/{{ job.id }}" style="margin: 0;">
+                    <button type="submit" class="btn btn-sm" style="background: #fee2e2; color: #991b1b;">Delete</button>
+                </form>
+            </div>
+            <p style="margin-top: 10px; color: #334155;">{{ job.description }}</p>
+
+            <h5 style="margin-top: 15px; border-top: 1px solid #e2e8f0; padding-top: 12px;">Ranked Applicants ({{ apps_by_job[job.id]|length }})</h5>
+            {% if not apps_by_job[job.id] %}
+                <p style="color: #94a3b8; font-size: 0.95rem;">No applicants have uploaded a resume for this role yet.</p>
+            {% else %}
+                {% for app in apps_by_job[job.id] %}
+                    <div style="background: #f8fafc; padding: 15px; border-radius: 6px; margin-bottom: 12px; border-left: 4px solid #2563eb;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <strong>{{ app.applicant_name }} ({{ app.applicant_email }})</strong>
+                            <span style="background: #2563eb; color: white; padding: 4px 10px; border-radius: 20px; font-weight: bold;">
+                                Score: {{ app.match_score }}/100
+                            </span>
+                        </div>
+                        <p style="margin: 8px 0 4px;"><strong>Strengths:</strong> {{ app.strengths }}</p>
+                        <p style="margin: 4px 0;"><strong>Missing Skills:</strong> {{ app.missing_skills }}</p>
+                        <details style="margin: 8px 0;">
+                            <summary style="cursor: pointer; color: #2563eb; font-weight: 600;">View AI Interview Questions</summary>
+                            <pre style="white-space: pre-wrap; background: #fff; padding: 10px; border-radius: 6px; margin-top: 6px;">{{ app.interview_questions }}</pre>
+                        </details>
+                        <div style="margin-top: 10px; display: flex; gap: 8px; align-items: center;">
+                            <span>Status: <strong>{{ app.status|upper }}</strong></span>
+                            <form method="POST" action="/update_status/{{ app.id }}/shortlisted" style="margin:0;"><button class="btn btn-sm" style="background:#dcfce7; color:#166534;">Shortlist</button></form>
+                            <form method="POST" action="/update_status/{{ app.id }}/hold" style="margin:0;"><button class="btn btn-sm" style="background:#fef9c3; color:#854d0e;">Hold</button></form>
+                            <form method="POST" action="/update_status/{{ app.id }}/rejected" style="margin:0;"><button class="btn btn-sm" style="background:#fee2e2; color:#991b1b;">Reject</button></form>
+                        </div>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}
