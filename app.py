@@ -266,5 +266,10 @@ def export_pdf(job_id):
 
     pdf_buffer = generate_pdf_report(job, apps)
     return send_file(pdf_buffer, as_attachment=True, download_name=f"shortlist_job_{job_id}.pdf", mimetype="application/pdf")
-
 @app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("index"))
+
+if __name__ == "__main__":
+    app.run(debug=True)
