@@ -1,11 +1,13 @@
 import os
 import json
-from flask import Flask, render_template, request, redirect, url_for, session, flash
+from collections import Counter
+from flask import Flask, render_template, request, redirect, url_for, session, flash, Response, send_file
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from dotenv import load_dotenv
 from database import get_db, init_db
 from ai_engine import extract_resume_text, analyze_resume
+from reports import generate_csv_report, generate_pdf_report
 
 load_dotenv()
 
@@ -16,7 +18,7 @@ UPLOAD_FOLDER = "uploads"
 ALLOWED_EXTENSIONS = {"pdf", "docx"}
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
-app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB max file size
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 
 init_db()
 
@@ -80,16 +82,33 @@ def dashboard():
             (session["user_id"],)
         ).fetchall()
         apps_by_job = {}
+        all_scores = []
+        skill_counter = Counter()
+
         for job in jobs:
-            apps_by_job[job["id"]] = db.execute("""
+            apps = db.execute("""
                 SELECT a.*, u.name AS applicant_name, u.email AS applicant_email
                 FROM applications a
                 JOIN users u ON a.applicant_id = u.id
                 WHERE a.job_id = ?
                 ORDER BY a.match_score DESC
             """, (job["id"],)).fetchall()
+            apps_by_job[job["id"]] = apps
+
+            for s in job["required_skills"].split(","):
+                if s.strip():
+                    skill_counter[s.strip().title()] += len(apps)
+            for app_row in apps:
+                all_scores.append(app_row["match_score"])
+
+        analytics = {
+            "total_jobs": len(jobs),
+            "total_apps": len(all_scores),
+            "avg_score": round(sum(all_scores) / len(all_scores), 1) if all_scores else 0,
+            "top_skills": ", ".join([k for k, _ in skill_counter.most_common(3)]) or "N/A",
+        }
         db.close()
-        return render_template("recruiter_dashboard.html", jobs=jobs, apps_by_job=apps_by_job)
+        return render_template("recruiter_dashboard.html", jobs=jobs, apps_by_job=apps_by_job, analytics=analytics)
     else:
         open_jobs = db.execute("SELECT * FROM jobs WHERE status = 'open' ORDER BY created_at DESC").fetchall()
         my_apps = db.execute("""
@@ -194,6 +213,42 @@ def update_status(app_id, status):
     db.close()
     flash(f"Candidate marked as {status.upper()}.", "success")
     return redirect(url_for("dashboard"))
+
+@app.route("/export/csv/<int:job_id>")
+def export_csv(job_id):
+    if session.get("role") != "recruiter":
+        return redirect(url_for("login"))
+    db = get_db()
+    job = db.execute("SELECT * FROM jobs WHERE id = ? AND recruiter_id = ?", (job_id, session["user_id"])).fetchone()
+    apps = db.execute("""
+        SELECT a.*, u.name AS applicant_name, u.email AS applicant_email
+        FROM applications a JOIN users u ON a.applicant_id = u.id
+        WHERE a.job_id = ? ORDER BY a.match_score DESC
+    """, (job_id,)).fetchall()
+    db.close()
+
+    csv_data = generate_csv_report(job, apps)
+    return Response(
+        csv_data,
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment;filename=shortlist_job_{job_id}.csv"},
+    )
+
+@app.route("/export/pdf/<int:job_id>")
+def export_pdf(job_id):
+    if session.get("role") != "recruiter":
+        return redirect(url_for("login"))
+    db = get_db()
+    job = db.execute("SELECT * FROM jobs WHERE id = ? AND recruiter_id = ?", (job_id, session["user_id"])).fetchone()
+    apps = db.execute("""
+        SELECT a.*, u.name AS applicant_name, u.email AS applicant_email
+        FROM applications a JOIN users u ON a.applicant_id = u.id
+        WHERE a.job_id = ? ORDER BY a.match_score DESC
+    """, (job_id,)).fetchall()
+    db.close()
+
+    pdf_buffer = generate_pdf_report(job, apps)
+    return send_file(pdf_buffer, as_attachment=True, download_name=f"shortlist_job_{job_id}.pdf", mimetype="application/pdf")
 
 @app.route("/logout")
 def logout():

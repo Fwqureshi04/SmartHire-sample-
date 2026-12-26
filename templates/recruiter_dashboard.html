@@ -1,6 +1,28 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="card" style="max-width: 850px;">
+    <h3>Hiring Analytics Overview</h3>
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; text-align: center;">
+        <div style="background: #eff6ff; padding: 15px; border-radius: 8px;">
+            <div style="font-size: 1.5rem; font-weight: bold; color: #1d4ed8;">{{ analytics.total_jobs }}</div>
+            <small style="color: #475569;">Posted Jobs</small>
+        </div>
+        <div style="background: #f0fdf4; padding: 15px; border-radius: 8px;">
+            <div style="font-size: 1.5rem; font-weight: bold; color: #15803d;">{{ analytics.total_apps }}</div>
+            <small style="color: #475569;">Total Applications</small>
+        </div>
+        <div style="background: #fefce8; padding: 15px; border-radius: 8px;">
+            <div style="font-size: 1.5rem; font-weight: bold; color: #a16207;">{{ analytics.avg_score }}%</div>
+            <small style="color: #475569;">Avg Match Score</small>
+        </div>
+        <div style="background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0;">
+            <div style="font-size: 0.95rem; font-weight: bold; color: #0f172a; margin-top: 4px;">{{ analytics.top_skills }}</div>
+            <small style="color: #475569;">Top Requested Skills</small>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="max-width: 850px;">
     <h3>Post a New Job</h3>
     <form method="POST" action="/post_job">
         <input type="text" name="title" class="form-control" placeholder="Job Title (e.g., Python Backend Developer)" required>
@@ -12,21 +34,29 @@
 </div>
 
 <div class="card" style="max-width: 850px;">
-    <h3>Your Posted Jobs & Ranked Candidates</h3>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <h3 style="margin: 0;">Your Posted Jobs & Ranked Candidates</h3>
+        <input type="number" id="minScoreFilter" onkeyup="filterCandidates()" placeholder="Filter min score (e.g. 70)" class="form-control" style="width: 220px; margin: 0;">
+    </div>
+
     {% if not jobs %}
         <p class="text-muted">No jobs posted yet. Use the form above to create your first job posting.</p>
     {% endif %}
 
     {% for job in jobs %}
         <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                 <div>
                     <h4 style="margin: 0;">{{ job.title }} <span style="font-size: 0.85rem; color: #2563eb;">({{ job.status|upper }})</span></h4>
                     <small style="color: #64748b;">Skills: {{ job.required_skills }} | Min Exp: {{ job.min_experience }} yrs</small>
                 </div>
-                <form method="POST" action="/delete_job/{{ job.id }}" style="margin: 0;">
-                    <button type="submit" class="btn btn-sm" style="background: #fee2e2; color: #991b1b;">Delete</button>
-                </form>
+                <div style="display: flex; gap: 8px;">
+                    <a href="/export/csv/{{ job.id }}" class="btn btn-sm" style="background: #e0f2fe; color: #0369a1;">Download CSV</a>
+                    <a href="/export/pdf/{{ job.id }}" class="btn btn-sm" style="background: #f3e8ff; color: #7e22ce;">Download PDF</a>
+                    <form method="POST" action="/delete_job/{{ job.id }}" style="margin: 0;">
+                        <button type="submit" class="btn btn-sm" style="background: #fee2e2; color: #991b1b;">Delete</button>
+                    </form>
+                </div>
             </div>
             <p style="margin-top: 10px; color: #334155;">{{ job.description }}</p>
 
@@ -35,7 +65,7 @@
                 <p style="color: #94a3b8; font-size: 0.95rem;">No applicants have uploaded a resume for this role yet.</p>
             {% else %}
                 {% for app in apps_by_job[job.id] %}
-                    <div style="background: #f8fafc; padding: 15px; border-radius: 6px; margin-bottom: 12px; border-left: 4px solid #2563eb;">
+                    <div class="candidate-card" data-score="{{ app.match_score }}" style="background: #f8fafc; padding: 15px; border-radius: 6px; margin-bottom: 12px; border-left: 4px solid #2563eb;">
                         <div style="display: flex; justify-content: space-between; align-items: center;">
                             <strong>{{ app.applicant_name }} ({{ app.applicant_email }})</strong>
                             <span style="background: #2563eb; color: white; padding: 4px 10px; border-radius: 20px; font-weight: bold;">
@@ -60,4 +90,14 @@
         </div>
     {% endfor %}
 </div>
+
+<script>
+function filterCandidates() {
+    const minScore = parseInt(document.getElementById("minScoreFilter").value) || 0;
+    document.querySelectorAll(".candidate-card").forEach(card => {
+        const score = parseInt(card.getAttribute("data-score")) || 0;
+        card.style.display = score >= minScore ? "block" : "none";
+    });
+}
+</script>
 {% endblock %}
