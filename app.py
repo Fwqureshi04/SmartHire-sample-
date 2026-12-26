@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from database import get_db, init_db
 from ai_engine import extract_resume_text, analyze_resume
 from reports import generate_csv_report, generate_pdf_report
+from mailer import send_status_email
 
 load_dotenv()
 
@@ -198,6 +199,11 @@ def apply(job_id):
         str(ai_result.get("interview_questions", "")),
     ))
     db.commit()
+
+    applicant = db.execute("SELECT name, email FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+    if applicant:
+        send_status_email(applicant["email"], applicant["name"], job["title"], "received", ai_result.get("match_score", 0))
+
     db.close()
 
     flash(f"Resume analyzed! Your match score is {ai_result.get('match_score', 0)}/100.", "success")
@@ -210,6 +216,17 @@ def update_status(app_id, status):
     db = get_db()
     db.execute("UPDATE applications SET status = ? WHERE id = ?", (status, app_id))
     db.commit()
+
+    info = db.execute("""
+        SELECT u.name, u.email, j.title
+        FROM applications a
+        JOIN users u ON a.applicant_id = u.id
+        JOIN jobs j ON a.job_id = j.id
+        WHERE a.id = ?
+    """, (app_id,)).fetchone()
+    if info:
+        send_status_email(info["email"], info["name"], info["title"], status)
+
     db.close()
     flash(f"Candidate marked as {status.upper()}.", "success")
     return redirect(url_for("dashboard"))
@@ -251,9 +268,3 @@ def export_pdf(job_id):
     return send_file(pdf_buffer, as_attachment=True, download_name=f"shortlist_job_{job_id}.pdf", mimetype="application/pdf")
 
 @app.route("/logout")
-def logout():
-    session.clear()
-    return redirect(url_for("index"))
-
-if __name__ == "__main__":
-    app.run(debug=True)
